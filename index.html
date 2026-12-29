@@ -656,18 +656,36 @@ const STAGE_IMGS={"achamanam": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABA
 
 const $=id=>document.getElementById(id);
 
-/* ---------- morning chanting from YouTube ----------
-   Start and end seconds of each chapter in the video. Chapters not listed
-   (Guru vandanam, Abhivadanam) and noon/evening use the built-in recordings. */
-const YT_ID='NRw61FBBrIM';
-const YT_PARTS={
-  'Achamanam':[2,96],'Pranayamam':[96,130],'Sankalpam':[130,143],'Sattvika tyagam':[143,178],
-  'Prokshanam':[178,234],'Prasanam':[234,331],'Punah prokshanam':[331,403],'Arghyam':[403,497],
-  'Prayaschitta arghyam':[497,652],'Kesavadi tarpanam':[652,743],'Japa seat':[743,775],
-  'Nyasa and sankalpam':[775,923],'Gayatri avahanam':[923,1065],'Gayatri japam':[1065,1092],
-  'Gayatri upasthanam':[1092,1211],'Devata vandanam':[1211,1268],'Dik vandanam':[1268,1320],'Closing':[1320,1467]
+/* ---------- chanting from YouTube ----------
+   One video per time of day, with start and end seconds of each chapter.
+   Chapters not listed use the built-in recordings. In the noon and evening videos
+   the last listed chapters run on into the unlisted ones (no separate times known). */
+const YT_VIDEOS={
+  m:{id:'NRw61FBBrIM',parts:{
+    'Achamanam':[2,96],'Pranayamam':[96,130],'Sankalpam':[130,143],'Sattvika tyagam':[143,178],
+    'Prokshanam':[178,234],'Prasanam':[234,331],'Punah prokshanam':[331,403],'Arghyam':[403,497],
+    'Prayaschitta arghyam':[497,652],'Kesavadi tarpanam':[652,743],'Japa seat':[743,775],
+    'Nyasa and sankalpam':[775,923],'Gayatri avahanam':[923,1065],'Gayatri japam':[1065,1092],
+    'Gayatri upasthanam':[1092,1211],'Devata vandanam':[1211,1268],'Dik vandanam':[1268,1320],'Closing':[1320,1467]
+  }},
+  n:{id:'OT7f5xCZbg4',parts:{
+    'Achamanam':[7,96],'Pranayamam':[96,128],'Sankalpam':[128,140],'Sattvika tyagam':[140,180],
+    'Prokshanam':[180,235],'Prasanam':[235,322],'Punah prokshanam':[322,394],'Arghyam':[394,489],
+    'Prayaschitta arghyam':[489,642],'Kesavadi tarpanam':[642,730],'Japa seat':[730,764],
+    'Nyasa and sankalpam':[764,945],'Gayatri avahanam':[945,1037],'Gayatri japam':[1037,1077],
+    'Gayatri upasthanam':[1077,1510]
+  }},
+  e:{id:'NlC8VuEs6m8',parts:{
+    'Achamanam':[7,96],'Pranayamam':[96,128],'Sankalpam':[128,140],'Sattvika tyagam':[140,179],
+    'Prokshanam':[179,234],'Prasanam':[234,329],'Punah prokshanam':[329,401],'Arghyam':[401,497],
+    'Prayaschitta arghyam':[497,650],'Kesavadi tarpanam':[650,738],'Japa seat':[738,772],
+    'Nyasa and sankalpam':[772,955],'Gayatri avahanam':[955,991],'Gayatri japam':[991,1089],
+    'Gayatri upasthanam':[1089,1226],'Devata vandanam':[1226,1456],'Closing':[1456,1479]
+  }}
 };
-let ytFailed=false, userActed=false;
+for(const v of Object.values(YT_VIDEOS))for(const x of Object.values(v.parts))x.push(v.id); // [start,end,video]
+let userActed=false;
+const ytFailed=new Set(); // videos that could not play
 ['pointerdown','click','keydown'].forEach(ev=>window.addEventListener(ev,()=>{userActed=true;},{capture:true,once:true}));
 
 // One player interface over either the built-in recording or a part of the video,
@@ -675,6 +693,7 @@ let ytFailed=false, userActed=false;
 const AP=(()=>{
   const el=document.getElementById('mPlayer');
   let part=null, yt=null, ready=false, loading=false, playing=false, want=false, done=false;
+  let shown=null, fresh=false; // video in the player; fresh = cued but not started
   let pos=0, moved=true, settleBy=0, rate=1, loop=false, hintTimer;
   const hint=on=>{clearTimeout(hintTimer);$('chantHint').hidden=!on;};
   class Player extends EventTarget{
@@ -699,13 +718,13 @@ const AP=(()=>{
       if(playing||want)this.pause();
       el.pause();
       part=x;pos=0;done=false;moved=true;
-      if(part)load();
+      if(part){load();showVideo();}
     }
     play(){
       if(!part)return el.play();
       want=true;
       if(done){pos=0;done=false;moved=true;}
-      if(ready){if(moved)seek();yt.setPlaybackRate(rate);yt.playVideo();}
+      if(ready){if(moved)seek(fresh);yt.setPlaybackRate(rate);if(!fresh)yt.playVideo();fresh=false;}
       hint(false);
       hintTimer=setTimeout(()=>{if(part&&want&&!playing&&ready)hint(true);},3500);
       return Promise.resolve();
@@ -719,28 +738,41 @@ const AP=(()=>{
   }
   const api=new Player();
   const emit=n=>api.dispatchEvent(new Event(n));
-  const seek=()=>{moved=false;settleBy=Date.now()+2500;yt.seekTo(part[0]+pos,true);};
+  const seek=start=>{
+    moved=false;settleBy=Date.now()+(start?8000:2500);
+    if(start)yt.loadVideoById({videoId:part[2],startSeconds:part[0]+pos}); // also starts playing
+    else yt.seekTo(part[0]+pos,true);
+  };
+  function showVideo(){
+    if(!ready||!part||shown===part[2])return;
+    shown=part[2];fresh=true;
+    yt.cueVideoById({videoId:shown,startSeconds:part[0]});
+  }
   ['play','pause','ended','timeupdate'].forEach(n=>el.addEventListener(n,()=>{if(!part)emit(n);}));
-  function fail(){
-    if(ytFailed)return;
-    ytFailed=true;
+  function fail(id){
+    if(ytFailed.has(id))return;
+    ytFailed.add(id);
+    if(!part||part[2]!==id)return;
     const resume=want;
     api.pause();
     chantFailed(resume);
   }
+  const failAll=()=>Object.values(YT_VIDEOS).forEach(v=>fail(v.id));
   function load(){
-    if(loading||ytFailed)return;
+    if(loading)return;
     loading=true;
-    setTimeout(()=>{if(!ready)fail();},15000);
+    setTimeout(()=>{if(!ready)failAll();},15000);
     window.onYouTubeIframeAPIReady=()=>{
-      yt=new YT.Player('chantPlayer',{videoId:YT_ID,width:'100%',height:'100%',
+      shown=part?part[2]:YT_VIDEOS.m.id;
+      yt=new YT.Player('chantPlayer',{videoId:shown,width:'100%',height:'100%',
         playerVars:{playsinline:1,rel:0,start:part?part[0]:0},
         events:{
-          onReady:()=>{ready=true;if(part&&want)api.play();},
-          onError:fail,
+          onReady:()=>{ready=true;showVideo();if(part&&want)api.play();},
+          onError:()=>fail(shown),
           onStateChange:e=>{
             if(!part){if(e.data===1)yt.pauseVideo();return;}
             if(e.data===1){
+              fresh=false;
               if(moved)seek(); // started from the video's own play button
               want=true;done=false;hint(false);
               if(!playing){playing=true;emit('play');}
@@ -752,7 +784,7 @@ const AP=(()=>{
     };
     const tag=document.createElement('script');
     tag.src='https://www.youtube.com/iframe_api';
-    tag.onerror=fail;
+    tag.onerror=failAll;
     document.head.appendChild(tag);
   }
   function finish(){
@@ -776,15 +808,18 @@ const AP=(()=>{
   return api;
 })();
 
-const ytPart=()=>S.t==='m'&&S.ytAudio&&!ytFailed?YT_PARTS[st().n]||null:null;
+const ytPart=()=>{
+  const v=YT_VIDEOS[S.t];
+  return v&&S.ytAudio&&!ytFailed.has(v.id)?v.parts[st().n]||null:null;
+};
 function renderChant(){
-  const has=S.t==='m'&&!!YT_PARTS[st().n];
+  const v=YT_VIDEOS[S.t], has=!!(v&&v.parts[st().n]), failed=!!v&&ytFailed.has(v.id);
   $('chant').hidden=!has;
   $('chantFrame').hidden=!AP.part;
-  $('chantToggle').hidden=ytFailed;
+  $('chantToggle').hidden=failed;
   $('chantToggle').textContent=S.ytAudio?'Use original audio':'Use YouTube chanting';
-  $('chantNote').innerHTML=ytFailed?'The YouTube video could not play, so the original recording is used.'
-    :S.ytAudio?`Chanting: <a href="https://www.youtube.com/watch?v=${YT_ID}" target="_blank" rel="noopener">Maalola Kannan, YouTube</a>`:'Using the original recording';
+  $('chantNote').innerHTML=failed?'The YouTube video could not play, so the original recording is used.'
+    :S.ytAudio?`Chanting: <a href="https://www.youtube.com/watch?v=${v?v.id:''}" target="_blank" rel="noopener">Maalola Kannan, YouTube</a>`:'Using the original recording';
 }
 function chantFailed(resume){
   loadClip(clipKeyForStep(st().n,S.t),resume);
