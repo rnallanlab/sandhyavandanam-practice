@@ -266,41 +266,57 @@ mark{background:var(--mark-bg);color:var(--mark-ink);border-radius:4px;padding:0
 
 /* Mobile phone layout — compact header, bottom mode/step dock, steady Current+Next lyrics */
 @media(max-width:760px){
-  body{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))}
-  header{height:54px;padding:0 12px}
+  body{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+  header{height:46px;padding:0 12px}
   .mark{width:32px;height:32px;font-size:14px;border-radius:9px}
   .brand b{font-size:14px}
   .brand small{display:none}
   .status{display:none}
   .script{padding:5px 7px;font-size:12px;max-width:108px}
-  .layout{display:flex;flex-direction:column;align-items:stretch;padding:8px 8px 14px;gap:12px;width:100%}
+  .layout{display:flex;flex-direction:column;align-items:stretch;padding:6px 6px 12px;gap:10px;width:100%}
   .panel,.center,.right{width:100%}
   .left{display:none}
   .center{min-height:0}
-  .centerhead{padding:12px 14px 10px}
-  .centerhead h1{font-size:21px;margin:2px 0 2px}
+  .centerhead{padding:6px 12px}
+  .centerhead .eyebrow{display:none}
+  .centerhead h1{font-size:17px;margin:0}
   .centerhead .muted{display:none}
-  .demo{margin:8px 8px 0;width:calc(100% - 16px)}
-  .demo-media{width:100%;aspect-ratio:4/3;max-height:none}
+  .demo{margin:6px 6px 0;width:calc(100% - 12px)}
+  /* keep the 4:3 shape so the overlays stay lined up with the picture */
+  .demo-media{height:24vh;height:24svh;min-height:130px;width:auto;max-width:100%;aspect-ratio:4/3;max-height:none;margin:0 auto}
   .stage-photo{width:100%;height:100%;object-fit:cover;object-position:center center}
-  .demoTag{font-size:9px;padding:3px 8px;top:8px;left:8px}
-  .posePill{font-size:10.5px;padding:3px 8px;top:8px;right:8px}
-  .cueBar{font-size:12.5px;padding:8px 12px;min-height:38px}
-  .content{padding:12px 12px 14px}
-  .audio-box{padding:8px 9px;margin-bottom:10px}
+  .demoTag{display:none}
+  .posePill{font-size:9.5px;padding:2px 7px;top:5px;right:5px}
+  .cueBar{display:none} /* the verse card below shows the same instruction */
+  .content{padding:8px 8px 12px}
+  .step-meta-row{margin:0}
+  #stepCount{display:none}
+  .step-meta-row{display:none}
+  .count{gap:8px;padding:4px 8px;margin-bottom:6px;flex-wrap:nowrap}
+  .count b{font-size:22px}
+  .count span{font-size:12px;flex-basis:40px}
+  .count .btn,.count .script{padding:4px 9px;font-size:12px}
+  #prevBtn,#nextBtn{display:none}
+  .lyrics-head{margin-bottom:4px}
+  .lyrics-head>.eyebrow{display:none}
+  .lyrics-tools{width:100%;justify-content:flex-end}
+  .v-prog{margin-bottom:6px}
+  .audio-box{padding:5px 6px;margin-bottom:6px}
   .controls{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .controls .btn,.controls .script{flex:0 0 auto;padding:6px 10px;font-size:12.5px;white-space:nowrap}
   .lyrics-list{max-height:none;overflow:visible}
-  .lyric{padding:10px 12px}
+  .lyric{padding:8px 10px}
+  .lyric.active{padding:7px 9px}
   .lyric .sa{font-size:18px}
   .right{position:static;padding:14px}
 
   .dock{display:block;position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 18px rgba(0,0,0,.07)}
   .dock-row{display:flex;gap:6px;align-items:center}
   .dock-row + .dock-row{margin-top:6px}
-  .dock-btn{min-width:36px;height:36px;border:1px solid var(--line);border-radius:9px;background:#f8f6f1;font-size:17px;font-weight:700;display:grid;place-items:center;padding:0;color:var(--ink)}
-  .dock-btn:disabled{opacity:.35}
-  .dock-sel{flex:1;height:36px;border:1px solid var(--line);border-radius:9px;background:#fff;padding:0 8px;font-size:13px;font-weight:600;color:var(--ink)}
+  .chapters{position:relative;display:flex;gap:6px;width:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;padding:0 calc(50% - 80px)}
+  .chapters::-webkit-scrollbar{display:none}
+  .chapter{flex:0 0 160px;height:38px;scroll-snap-align:center;border:1px solid var(--line);border-radius:999px;background:#f8f6f1;color:var(--muted);font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 10px}
+  .chapter.active{background:var(--accent);border-color:var(--accent);color:#fff}
   .dock-modes{display:flex;width:100%;background:#f1eee8;padding:3px;border-radius:9px;gap:3px}
   .dock-modes button{flex:1;border:0;border-radius:7px;padding:6px 4px;background:transparent;color:var(--muted);font-size:12px;font-weight:600}
   .dock-modes button.active{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -438,9 +454,7 @@ mark{background:var(--mark-bg);color:var(--mark-ink);border-radius:4px;padding:0
 
 <footer class="dock" role="navigation" aria-label="Step and time selector">
   <div class="dock-row">
-    <button type="button" class="dock-btn" id="dPrev" aria-label="Previous step">‹</button>
-    <select class="dock-sel" id="stepSel" aria-label="Select step"></select>
-    <button type="button" class="dock-btn" id="dNext" aria-label="Next step">›</button>
+    <div class="chapters" id="chapters" aria-label="Chapters, swipe to change"></div>
   </div>
   <div class="dock-row">
     <div class="dock-modes" id="mobileModes">
@@ -863,15 +877,19 @@ function loadClip(key,autoPlay){
   syncPlayBtn();
 }
 
+function centerChapter(){
+  const strip=$('chapters'), c=strip.children[S.i];
+  if(c)strip.scrollLeft=c.offsetLeft-(strip.clientWidth-c.offsetWidth)/2;
+}
+
 function syncNavLists(){
   const html=steps.map((x,i)=>{
     const cls='step'+(i===S.i?' active':'')+(S.done[i]?' done':'');
     return `<button type="button" class="${cls}" data-step="${i}"><i>${S.done[i]?'✓':String(i+1).padStart(2,'0')}</i><span>${esc(x.n)}</span></button>`;
   }).join('');
   $('steps').innerHTML=html;
-  $('stepSel').innerHTML=steps.map((x,i)=>`<option value="${i}" ${i===S.i?'selected':''}>${i+1}. ${esc(x.n)}${S.done[i]?' ✓':''}</option>`).join('');
-  $('dPrev').disabled=S.i<=0;
-  $('dNext').disabled=false;
+  $('chapters').innerHTML=steps.map((x,i)=>`<button type="button" class="chapter${i===S.i?' active':''}" data-step="${i}" ${i===S.i?'aria-current="step"':''}>${i+1}. ${esc(x.n)}${S.done[i]?' ✓':''}</button>`).join('');
+  centerChapter();
   $('prevBtn').disabled=S.i<=0;
   $('nextBtn').textContent=S.i<steps.length-1?'Next →':'Restart';
 }
@@ -938,9 +956,32 @@ $('steps').addEventListener('click',e=>{
   const b=e.target.closest('[data-step]');
   if(b)goStep(Number(b.dataset.step));
 });
-$('stepSel').addEventListener('change',e=>goStep(Number(e.target.value)));
-$('dPrev').addEventListener('click',()=>goStep(S.i-1));
-$('dNext').addEventListener('click',()=>goStep(S.i<steps.length-1?S.i+1:0));
+// Chapter strip: tap a chapter, or slide and let one settle in the middle
+(()=>{
+  const strip=$('chapters');
+  let byUser=false, touching=false, timer;
+  const settle=()=>{
+    clearTimeout(timer);
+    timer=setTimeout(()=>{
+      if(!byUser||touching)return;
+      byUser=false;
+      const mid=strip.scrollLeft+strip.clientWidth/2;
+      const gap=c=>Math.abs(c.offsetLeft+c.offsetWidth/2-mid);
+      const best=[...strip.children].reduce((a,b)=>gap(b)<gap(a)?b:a);
+      const i=Number(best.dataset.step);
+      if(i!==S.i)goStep(i);
+    },160);
+  };
+  strip.addEventListener('touchstart',()=>{byUser=touching=true;clearTimeout(timer);},{passive:true});
+  ['touchend','touchcancel'].forEach(ev=>strip.addEventListener(ev,()=>{touching=false;settle();},{passive:true}));
+  strip.addEventListener('wheel',()=>{byUser=true;},{passive:true});
+  strip.addEventListener('scroll',settle,{passive:true});
+  strip.addEventListener('click',e=>{
+    const b=e.target.closest('[data-step]');
+    if(b){byUser=false;goStep(Number(b.dataset.step));}
+  });
+  window.addEventListener('resize',centerChapter);
+})();
 $('prevBtn').addEventListener('click',()=>goStep(S.i-1));
 $('nextBtn').addEventListener('click',()=>{S.done[S.i]=1;goStep(S.i<steps.length-1?S.i+1:0);});
 
