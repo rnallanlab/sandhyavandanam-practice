@@ -75,16 +75,12 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px
 .stage-clip{position:absolute;inset:0;width:100%;height:100%;z-index:2;display:block;object-fit:contain;background:#1b1512}
 .demo-media:not([data-view="video"]) .stage-clip{display:none}
 
-/* View modes: video (realistic clips, default), draw (animated drawing), photo, split */
+/* View modes: draw (hand guide, default) and video (posture clip) */
 .demo-media[data-view="video"] .ritual-canvas{display:none}
-.demo-media[data-view="video"] .stage-3d,.demo-media[data-view="draw"] .stage-3d{opacity:0;pointer-events:none}
-.demo-media[data-view="photo"] .ritual-canvas{opacity:0;pointer-events:none}
-.demo-media[data-view="split"] .ritual-canvas{width:60%;right:40%}
-.demo-media[data-view="split"] .stage-3d{left:60%;width:40%;border-left:1px solid rgba(255,235,200,.2)}
-.demo-media[data-view="split"] .stage-photo{object-fit:cover}
+.stage-3d{display:none}
 
 /* View switcher & video control bar */
-.view-tabs{position:absolute;z-index:5;top:12px;left:12px;display:inline-flex;background:rgba(20,16,12,.72);border:1px solid rgba(255,240,215,.22);border-radius:999px;padding:3px;gap:2px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.view-tabs{flex:none;display:inline-flex;white-space:nowrap;background:rgba(255,255,255,.08);border:1px solid rgba(255,240,215,.22);border-radius:999px;padding:3px;gap:2px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .view-tabs button{border:0;background:transparent;color:rgba(255,245,230,.75);font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:999px;letter-spacing:.03em;transition:all .15s ease}
 .view-tabs button.active{background:rgba(255,255,255,.92);color:#3a2512;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 
@@ -316,10 +312,9 @@ mark{background:var(--mark-bg);color:var(--mark-ink);border-radius:4px;padding:0
   .demo-media{height:24vh;height:24svh;min-height:130px;width:auto;max-width:100%;aspect-ratio:4/3;max-height:none;margin:0 auto}
   .stage-photo{width:100%;height:100%;object-fit:cover;object-position:center center}
   .demoTag{display:none}
-  .view-tabs{top:auto;bottom:5px;left:50%;transform:translateX(-50%);padding:2px;white-space:nowrap} /* clear of the face */
   .fx-eq{display:none}
-  .view-tabs button{font-size:9.5px;padding:3px 7px}
-  .view-tabs button[data-view="split"]{display:none} /* too narrow to be useful on a phone */
+  .view-tabs button{font-size:11px;padding:5px 9px}
+  .demo-media[data-view="draw"]{width:100%;aspect-ratio:auto} /* use the full width: figure left, hand box right */
   .stage-clip{object-fit:cover}
   .vid-bar{padding:5px 8px;gap:7px}
   .vid-phase,.vid-sync{display:none}
@@ -401,7 +396,7 @@ mark{background:var(--mark-bg);color:var(--mark-ink);border-radius:4px;padding:0
     </div>
 
     <div class="demo">
-      <div class="demo-media" role="img" id="stageMedia" data-view="video" aria-label="Ritual posture demonstration">
+      <div class="demo-media" role="img" id="stageMedia" data-view="draw" aria-label="Ritual posture demonstration">
         <canvas class="ritual-canvas" id="ritualCanvas" aria-hidden="true"></canvas>
         <video class="stage-clip" id="stageClip" muted loop playsinline preload="auto" aria-hidden="true"></video>
         <div class="stage-3d auto-orbit" id="stage3d">
@@ -411,12 +406,6 @@ mark{background:var(--mark-bg);color:var(--mark-ink);border-radius:4px;padding:0
           <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
         </div>
         <div class="stage-scrim"></div>
-        <div class="view-tabs" id="viewTabs" role="tablist" aria-label="Visual mode">
-          <button type="button" class="active" data-view="video" role="tab" aria-selected="true">▶ Video</button>
-          <button type="button" data-view="draw" role="tab" aria-selected="false">Drawing</button>
-          <button type="button" data-view="photo" role="tab" aria-selected="false">Photo</button>
-          <button type="button" data-view="split" role="tab" aria-selected="false">Split</button>
-        </div>
         <div class="fx-eq" aria-hidden="true">
           <i style="--d:.55s;--dl:0s"></i><i style="--d:.78s;--dl:.12s"></i><i style="--d:.62s;--dl:.24s"></i><i style="--d:.85s;--dl:.08s"></i><i style="--d:.58s;--dl:.18s"></i>
         </div>
@@ -429,6 +418,10 @@ mark{background:var(--mark-bg);color:var(--mark-ink);border-radius:4px;padding:0
         </div>
         <span class="vid-phase" id="vidPhase">Kukkuṭāsana · Water sip</span>
         <span class="vid-sync" id="vidSync">Live motion</span>
+        <div class="view-tabs" id="viewTabs" role="tablist" aria-label="Visual mode">
+          <button type="button" class="active" data-view="draw" role="tab" aria-selected="true">Hand guide</button>
+          <button type="button" data-view="video" role="tab" aria-selected="false">Posture</button>
+        </div>
       </div>
       <div class="cueBar" id="cueBar" aria-live="polite"></div>
     </div>
@@ -829,6 +822,14 @@ function seekAudioToLine(idx){
   if(cues){
     const hit=cues.find(([,li])=>li===idx);
     if(hit){p.currentTime=Math.max(0,Math.min(p.duration-0.1,hit[0]));return;}
+    // No recording for this line (a silent action): hold here so it can be done,
+    // and leave the audio ready at the next recorded line for when Play is pressed
+    const next=cues.find(([,li])=>li>idx);
+    userPaused=true;
+    pendingAutoPlay=false;
+    p.pause();
+    p.currentTime=next?next[0]:Math.max(0,p.duration-0.1);
+    return;
   }
   const b=lineBounds(cur_l)[idx];
   if(b)p.currentTime=Math.max(0,Math.min(p.duration-0.1,b[0]*p.duration));
@@ -957,7 +958,7 @@ function syncNavLists(){
 
 function render(scrollTop=false){
   document.documentElement.dataset.mode=S.t;
-  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===S.t));
+  document.querySelectorAll('button[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===S.t));
   const s=st();
   cur_l=s.l(S.t);
   S.l=Math.min(Math.max(0,S.l),cur_l.length-1);
@@ -1011,7 +1012,7 @@ function setLine(li,seekAudio=true){
 $('mTrack').innerHTML=Object.keys(CLIP_NAMES).map(k=>`<option value="${esc(k)}">${esc(CLIP_NAMES[k])}</option>`).join('');
 
 // Event bindings
-document.querySelectorAll('[data-mode]').forEach(b=>{
+document.querySelectorAll('button[data-mode]').forEach(b=>{
   b.addEventListener('click',()=>setMode(b.dataset.mode));
 });
 $('steps').addEventListener('click',e=>{
@@ -1223,17 +1224,18 @@ function loadStageClip(key,still){
   const v=$('stageClip');
   v.muted=true;
   v.poster=still;
-  v.src='clips/'+key+'.mp4';
+  v.dataset.want='clips/'+key+'.mp4';
   syncStageClip();
 }
 function syncStageClip(){
   const v=$('stageClip');
+  if(vidView==='video'&&v.getAttribute('src')!==v.dataset.want)v.src=v.dataset.want;
   if(vidView==='video'&&vidPlaying)v.play().catch(()=>{});
   else v.pause();
 }
 
-// View Mode Switcher (Video | Drawing | Photo | Split)
-let vidView='video', vidPlaying=!matchMedia('(prefers-reduced-motion:reduce)').matches, vidPhaseT=0;
+// View Mode Switcher (Hand guide | Posture)
+let vidView='draw', vidPlaying=!matchMedia('(prefers-reduced-motion:reduce)').matches, vidPhaseT=0;
 function setStageView(v){
   vidView=v;
   const sm=$('stageMedia');
@@ -1292,7 +1294,7 @@ function updateYtLink(){
   const canvas=$('ritualCanvas');
   if(!canvas)return;
   const ctx=canvas.getContext('2d');
-  let W=640, H=480, lastTs=0;
+  let W=640, H=480, K=1, CX=256, lastTs=0;
 
   const cur={
     squat:1, sit:0, stand:0, bow:0, flat:0,
@@ -1327,8 +1329,11 @@ function updateYtLink(){
     if(canvas.width!==nw||canvas.height!==nh){
       canvas.width=nw; canvas.height=nh;
     }
-    W=r.width; H=r.height;
-    ctx.setTransform(dpr,0,0,dpr,0,0);
+    // The figure is drawn at a fixed size, so shrink the whole scene on short (phone) stages
+    K=Math.min(1,r.height/330);
+    W=r.width/K; H=r.height/K;
+    CX=W*(K<1?0.27:0.40);
+    ctx.setTransform(dpr*K,0,0,dpr*K,0,0);
   }
 
   function skinGrad(x0,y0,x1,y1){
@@ -1471,7 +1476,7 @@ function updateYtLink(){
     ctx.fillStyle=ref; ctx.beginPath(); ctx.ellipse(tx,H*0.76,95,22,0,0,Math.PI*2); ctx.fill();
 
     // Darbha / kusa grass mat with soft shadow
-    const cx=W*0.44, my=H*0.81;
+    const cx=CX, my=H*0.81;
     ctx.fillStyle='rgba(0,0,0,0.28)';
     ctx.beginPath(); ctx.ellipse(cx,my+5,98,21,0,0,Math.PI*2); ctx.fill();
     const mg=ctx.createLinearGradient(cx-95,my-18,cx+95,my+18);
@@ -1567,7 +1572,7 @@ function updateYtLink(){
   }
 
   function drawPractitioner(t,phase,g,pose,tm){
-    const cx=W*0.44;
+    const cx=CX;
     const baseY=H*0.81;
     const breath=Math.sin(t*2.4)*1.5;
     const pSmooth=ease(phase);
@@ -1755,8 +1760,8 @@ function updateYtLink(){
       rMode='anj'; lMode='anj';
     }else if(g.startsWith('spr:')){
       const dip=Math.sin(phase*Math.PI*2);
-      const targetY=g==='spr:knees'?hipY-2:g==='spr:seat'?baseY-16:headY-24;
-      const targetX=g==='spr:around'?headX+Math.cos(phase*Math.PI*2)*24:headX;
+      const targetY=g==='spr:feet'?baseY-10:g==='spr:seat'?baseY-16:headY-24;
+      const targetX=g==='spr:round'?headX+Math.cos(phase*Math.PI*2)*24:headX;
       rx=dip>0?lerp(shX-14,targetX,dip):shX+18;
       ry=dip>0?lerp(shY+16,targetY,dip):hipY-6;
       lx=shX+28; ly=hipY-4;
@@ -1859,12 +1864,12 @@ function updateYtLink(){
     }else if(g.startsWith('nose:')){
       const isHold=g==='nose:hold', isIn=g==='nose:inL';
       const r=isHold?24+Math.sin(t*5)*3.5:16+Math.sin(phase*Math.PI*2)*7;
-      const bg=ctx.createRadialGradient(headX+14,headY+4,2,headX+14,headY+4,r);
+      // Figure faces the viewer: its right nostril is on the viewer's left
+      const bx=headX+(isHold?0:isIn?14:-14);
+      const bg=ctx.createRadialGradient(bx,headY+4,2,bx,headY+4,r);
       bg.addColorStop(0,isHold?'rgba(255,224,125,0.82)':'rgba(145,228,255,0.72)');
       bg.addColorStop(1,'rgba(255,224,125,0)');
-      ctx.fillStyle=bg; ctx.beginPath(); ctx.arc(headX+14,headY+4,r,0,Math.PI*2); ctx.fill();
-      ctx.fillStyle='#fff8e4'; ctx.font='700 10px Inter,sans-serif'; ctx.textAlign='center';
-      ctx.fillText(isHold?'HOLD · RECITE 3×':isIn?'INHALE LEFT':'EXHALE RIGHT',headX+14,headY+r+14);
+      ctx.fillStyle=bg; ctx.beginPath(); ctx.arc(bx,headY+4,r,0,Math.PI*2); ctx.fill();
     }
     ctx.restore();
   }
@@ -1879,8 +1884,11 @@ function updateYtLink(){
     const show=(g==='drink'||g==='cup'||g.startsWith('touch:')||g.startsWith('nose:')||g==='sank'||g==='japa'||g==='vyoma'||g==='spin'||g.startsWith('dir:'));
     if(!show)return;
 
-    const iw=144, ih=116, ix=W-iw-12, iy=H-ih-12;
+    const iw=144, ih=116, ix=W-iw-6, iy=H-ih-6;
     ctx.save();
+    // Keep the box readable whatever the scene scale, anchored bottom right
+    const q=(K<1?1.12:1.4)/K;
+    ctx.translate(W,H); ctx.scale(q,q); ctx.translate(-W,-H);
     ctx.shadowColor='rgba(0,0,0,0.45)'; ctx.shadowBlur=14; ctx.shadowOffsetY=4;
     ctx.fillStyle='rgba(20,16,13,0.86)';
     ctx.strokeStyle='rgba(255,226,165,0.34)'; ctx.lineWidth=1.1;
@@ -1942,13 +1950,19 @@ function updateYtLink(){
       ctx.fillText('NĀSIKĀ MUDRĀ',cx,iy+16);
       ctx.fillStyle=skinGrad(cx-12,cy-18,cx+12,cy+10);
       ctx.beginPath(); ctx.moveTo(cx,cy-17); ctx.quadraticCurveTo(cx-12,cy+2,cx-10,cy+9); ctx.quadraticCurveTo(cx,cy+12,cx+10,cy+9); ctx.quadraticCurveTo(cx+12,cy+2,cx,cy-17); ctx.fill();
+      // The face looks at the viewer, so its right nostril is on the left of the box
       const isHold=g==='nose:hold', isIn=g==='nose:inL';
-      ctx.fillStyle=isIn||isHold?'#ffd266':'rgba(255,255,255,0.35)';
-      ctx.beginPath(); ctx.arc(cx-10,cy+6,4.8,0,Math.PI*2); ctx.fill();
-      ctx.fillStyle=!isIn||isHold?'#ffd266':'rgba(255,255,255,0.35)';
-      ctx.beginPath(); ctx.arc(cx+10,cy+6,4.8,0,Math.PI*2); ctx.fill();
+      const nostril=(x,open)=>{
+        ctx.fillStyle=open?'#8edcff':'#ffd266';
+        ctx.beginPath(); ctx.arc(x,cy+6,4.8,0,Math.PI*2); ctx.fill();
+        ctx.font='600 8px Inter,sans-serif';
+        ctx.fillText(open?'open':'closed',x+(x<cx?-24:24),cy+9);
+      };
+      nostril(cx-10,!isHold&&!isIn);
+      nostril(cx+10,isIn);
       ctx.fillStyle='rgba(255,245,225,0.8)'; ctx.font='600 8.5px Inter,sans-serif';
-      ctx.fillText('Thumb=Right · Ring/Little=Left',cx,iy+ih-8);
+      ctx.fillText('RIGHT',cx-34,cy-6); ctx.fillText('LEFT',cx+34,cy-6);
+      ctx.fillText(isHold?'Hold · both closed':isIn?'Breathe in · left':'Breathe out · right',cx,iy+ih-8);
     }else if(g==='sank'){
       ctx.fillText('SAṄKALPAM HANDS',cx,iy+16);
       ctx.fillStyle=skinGrad(cx-24,cy-8,cx+24,cy+14);
@@ -1982,7 +1996,6 @@ function updateYtLink(){
 
   function frame(ts){
     requestAnimationFrame(frame);
-    if(vidView==='photo')return;
     resize();
     if(!lastTs)lastTs=ts;
     const dt=Math.min(0.05,(ts-lastTs)/1000);
