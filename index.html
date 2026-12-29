@@ -72,8 +72,12 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px
 .stage-photo.on{opacity:1}
 .stage-photo.vyoma-pos{object-position:center center}
 
-/* View modes: video (default), photo (Prapatti), split */
-.demo-media[data-view="video"] .stage-3d{opacity:0;pointer-events:none}
+.stage-clip{position:absolute;inset:0;width:100%;height:100%;z-index:2;display:block;object-fit:contain;background:#1b1512}
+.demo-media:not([data-view="video"]) .stage-clip{display:none}
+
+/* View modes: video (realistic clips, default), draw (animated drawing), photo, split */
+.demo-media[data-view="video"] .ritual-canvas{display:none}
+.demo-media[data-view="video"] .stage-3d,.demo-media[data-view="draw"] .stage-3d{opacity:0;pointer-events:none}
 .demo-media[data-view="photo"] .ritual-canvas{opacity:0;pointer-events:none}
 .demo-media[data-view="split"] .ritual-canvas{width:60%;right:40%}
 .demo-media[data-view="split"] .stage-3d{left:60%;width:40%;border-left:1px solid rgba(255,235,200,.2)}
@@ -312,8 +316,11 @@ mark{background:var(--mark-bg);color:var(--mark-ink);border-radius:4px;padding:0
   .demo-media{height:24vh;height:24svh;min-height:130px;width:auto;max-width:100%;aspect-ratio:4/3;max-height:none;margin:0 auto}
   .stage-photo{width:100%;height:100%;object-fit:cover;object-position:center center}
   .demoTag{display:none}
-  .view-tabs{top:6px;left:6px;padding:2px}
+  .view-tabs{top:auto;bottom:5px;left:50%;transform:translateX(-50%);padding:2px;white-space:nowrap} /* clear of the face */
+  .fx-eq{display:none}
   .view-tabs button{font-size:9.5px;padding:3px 7px}
+  .view-tabs button[data-view="split"]{display:none} /* too narrow to be useful on a phone */
+  .stage-clip{object-fit:cover}
   .vid-bar{padding:5px 8px;gap:7px}
   .vid-phase,.vid-sync{display:none}
   .posePill{font-size:9.5px;padding:2px 7px;top:5px;right:5px}
@@ -396,6 +403,7 @@ mark{background:var(--mark-bg);color:var(--mark-ink);border-radius:4px;padding:0
     <div class="demo">
       <div class="demo-media" role="img" id="stageMedia" data-view="video" aria-label="Ritual posture demonstration">
         <canvas class="ritual-canvas" id="ritualCanvas" aria-hidden="true"></canvas>
+        <video class="stage-clip" id="stageClip" muted loop playsinline preload="auto" aria-hidden="true"></video>
         <div class="stage-3d auto-orbit" id="stage3d">
           <img class="stage-photo on" id="stageImgA" alt="Sandhyavandanam posture" decoding="async">
           <img class="stage-photo" id="stageImgB" alt="" aria-hidden="true" decoding="async">
@@ -405,6 +413,7 @@ mark{background:var(--mark-bg);color:var(--mark-ink);border-radius:4px;padding:0
         <div class="stage-scrim"></div>
         <div class="view-tabs" id="viewTabs" role="tablist" aria-label="Visual mode">
           <button type="button" class="active" data-view="video" role="tab" aria-selected="true">▶ Video</button>
+          <button type="button" data-view="draw" role="tab" aria-selected="false">Drawing</button>
           <button type="button" data-view="photo" role="tab" aria-selected="false">Photo</button>
           <button type="button" data-view="split" role="tab" aria-selected="false">Split</button>
         </div>
@@ -776,6 +785,7 @@ function updateStagePhoto(){
   curPhotoKey=key;
   const src=STAGE_IMGS[key];
   if(!src)return;
+  loadStageClip(key,src);
   const a=$('stageImgA'), b=$('stageImgB');
   const incoming=activeImgEl===0?b:a;
   const outgoing=activeImgEl===0?a:b;
@@ -1207,8 +1217,23 @@ if(stageMediaEl&&stage3dEl){
   stageMediaEl.addEventListener('pointerleave',resetTilt);
 }
 
-// View Mode Switcher (Video | Photo | Split)
-let vidView='video', vidPlaying=true, vidPhaseT=0;
+// Realistic looping clips, one file per posture, fetched only when needed.
+// The still picture is the poster, so it shows while a clip loads or if it cannot play.
+function loadStageClip(key,still){
+  const v=$('stageClip');
+  v.muted=true;
+  v.poster=still;
+  v.src='clips/'+key+'.mp4';
+  syncStageClip();
+}
+function syncStageClip(){
+  const v=$('stageClip');
+  if(vidView==='video'&&vidPlaying)v.play().catch(()=>{});
+  else v.pause();
+}
+
+// View Mode Switcher (Video | Drawing | Photo | Split)
+let vidView='video', vidPlaying=!matchMedia('(prefers-reduced-motion:reduce)').matches, vidPhaseT=0;
 function setStageView(v){
   vidView=v;
   const sm=$('stageMedia');
@@ -1218,6 +1243,7 @@ function setStageView(v){
     b.classList.toggle('active',on);
     b.setAttribute('aria-selected',String(on));
   });
+  syncStageClip();
 }
 $('viewTabs')?.addEventListener('click',e=>{
   const b=e.target.closest('button[data-view]');
@@ -1227,9 +1253,16 @@ $('viewTabs')?.addEventListener('click',e=>{
 // Video Play/Pause & Timeline Scrub
 $('vidPlayBtn')?.addEventListener('click',()=>{
   vidPlaying=!vidPlaying;
+  syncVidBtn();
+  syncStageClip();
+});
+function syncVidBtn(){
   $('vidPlayBtn').textContent=vidPlaying?'Ⅱ Pause':'▶ Play';
   $('vidPlayBtn').setAttribute('aria-pressed',String(vidPlaying));
-});
+}
+syncVidBtn();
+// Phones may refuse to start a clip before the first tap (e.g. low power mode)
+window.addEventListener('pointerdown',()=>{if($('stageClip').paused)syncStageClip();},{once:true});
 $('vidScrub')?.addEventListener('click',e=>{
   const r=$('vidScrub').getBoundingClientRect();
   const frac=Math.max(0,Math.min(1,(e.clientX-r.left)/Math.max(1,r.width)));
@@ -1967,6 +2000,7 @@ function updateYtLink(){
     if(fill)fill.style.width=Math.min(100,Math.max(0,phase*100))+'%';
     if(phEl)phEl.textContent=PHASE_LABELS[g]||(s.n+' · '+(o.c||s.w).slice(0,28));
     if(syncEl)syncEl.textContent=audioActive?'Audio synced':'Live motion';
+    if(vidView==='video')return; // the clip is showing, no need to draw
 
     const t=ts/1000;
     drawSkyAndTemple(t,S.t);
